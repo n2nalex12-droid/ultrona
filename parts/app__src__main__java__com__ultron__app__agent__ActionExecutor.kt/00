@@ -1,0 +1,155 @@
+package com.ultron.app.agent
+
+import android.accessibilityservice.GestureDescription
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
+import android.graphics.Path
+import android.net.Uri
+import android.os.Build
+import com.ultron.app.screen.UltronAccessibilityService
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+/**
+ * Runs one [Action] and returns a short log line for the chat.
+ *
+ * Screen actions go through the running [UltronAccessibilityService]. App and URL
+ * actions use the Android package manager and intent system.
+ */
+class ActionExecutor(private val context: Context) {
+
+    data class Result(
+        val ok: Boolean,
+        val message: String,
+        val finished: Boolean = false,
+        val needsConfirm: Boolean = false
+    )
+
+    suspend fun execute(action: Action): Result {
+        return try {
+            when (action.action.trim().lowercase(Locale.ROOT)) {
+                "tap" -> {
+                    val service = UltronAccessibilityService.get()
+                        ?: return Result(false, SERVICE_OFF)
+                    val index = action.target
+                        ?: return Result(false, "tap needs a target element index")
+                    if (service.tap(index)) {
+                        Result(true, "Tapped element $index")
+                    } else {
+                        Result(false, "Could not tap element $index")
+                    }
+                }
+
+                "long_press" -> {
+                    val service = UltronAccessibilityService.get()
+                        ?: return Result(false, SERVICE_OFF)
+                    val index = action.target
+                        ?: return Result(false, "long_press needs a target element index")
+                    if (service.longPress(index)) {
+                        Result(true, "Long-pressed element $index")
+                    } else {
+                        Result(false, "Could not long-press element $index")
+                    }
+                }
+
+                "type_text" -> {
+                    val service = UltronAccessibilityService.get()
+                        ?: return Result(false, SERVICE_OFF)
+                    val index = action.target
+                        ?: return Result(false, "type_text needs a target field index")
+                    val text = action.text
+                        ?: return Result(false, "type_text needs text")
+                    if (service.setText(index, text)) {
+                        Result(true, "Typed text into element $index")
+                    } else {
+                        Result(false, "Could not type into element $index")
+                    }
+                }
+
+                "scroll" -> {
+                    val service = UltronAccessibilityService.get()
+                        ?: return Result(false, SERVICE_OFF)
+                    val index = action.target
+                        ?: return Result(false, "scroll needs a scrollable element index")
+                    val forward = !action.text.equals("up", ignoreCase = true)
+                    if (service.scroll(index, forward)) {
+                        Result(true, if (forward) "Scrolled down" else "Scrolled up")
+                    } else {
+                        Result(false, "Could not scroll element $index")
+                    }
+                }
+
+                "swipe" -> swipe(action)
+
+                "back" -> {
+                    val service = UltronAccessibilityService.get()
+                        ?: return Result(false, SERVICE_OFF)
+                    if (service.globalBack()) {
+                        Result(true, "Pressed Back")
+                    } else {
+                        Result(false, "Could not press Back")
+                    }
+                }
+
+                "home" -> {
+                    val service = UltronAccessibilityService.get()
+                        ?: return Result(false, SERVICE_OFF)
+                    if (service.globalHome()) {
+                        Result(true, "Pressed Home")
+                    } else {
+                        Result(false, "Could not press Home")
+                    }
+                }
+
+                "open_app" -> openApp(action)
+
+                "open_url" -> openUrl(action)
+
+                "read_screen" -> {
+                    val service = UltronAccessibilityService.get()
+                        ?: return Result(false, SERVICE_OFF)
+                    val text = service.screenText().joinToString("\n") { it.toText() }
+                    Result(true, text)
+                }
+
+                "wait" -> {
+                    delay(WAIT_MS)
+                    Result(true, "Waited $WAIT_MS ms")
+                }
+
+                "reply" -> {
+                    Result(true, action.text.orEmpty())
+                }
+
+                "confirm_needed" -> {
+                    Result(
+                        ok = true,
+                        message = action.reason?.takeIf { it.isNotBlank() }
+                            ?: action.text?.takeIf { it.isNotBlank() }
+                            ?: "Please confirm this action.",
+                        needsConfirm = true
+                    )
+                }
+
+                "done" -> {
+                    Result(
+                        ok = true,
+                        message = action.reason?.takeIf { it.isNotBlank() } ?: "Done",
+                        finished = true
+                    )
+                }
+
+                else -> Result(false, "Unknown action")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Result(false, t.message?.takeIf { it.isNotBlank() } ?: "Action failed")
+        }
+    }
+
