@@ -1,3 +1,68 @@
+# Ultron
+
+Ultron is a voice and text assistant for Android. It reads your phone screen, asks an AI model what to do next, and acts on your commands.
+
+You type or speak a command. Ultron reads the visible screen elements and sends them to the AI provider you choose. The AI replies with one action. Ultron runs that action, reads the screen again, and repeats. Each step appears in the Steps list.
+
+No API keys are in this repository. Add your own key in the app.
+
+## Open the project and build it
+
+You need:
+
+- Android Studio (Ladybug or newer is fine) with Android SDK Platform 35 and Build-Tools 35.0.0.
+- JDK 17.
+- An Android device or emulator with Android 8.0 (API 26) or newer.
+
+Steps in Android Studio:
+
+1. Open Android Studio.
+2. Choose **File > Open** and select the project root folder (the folder with `settings.gradle.kts`).
+3. Wait for Gradle sync to finish. The project uses Gradle 8.9 and the wrapper downloads it if needed.
+4. Connect a device with USB debugging on, or start an emulator.
+5. Press **Run**.
+
+Or build from a terminal in the project root:
+
+```bash
+# Linux or macOS
+./gradlew assembleDebug
+
+# Windows
+gradlew.bat assembleDebug
+```
+
+The debug APK is written to:
+
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+Install it on a connected device:
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+If you install the APK by sideloading on Android 13 or newer and Android blocks the accessibility toggle, open **Settings > Apps > Ultron > three-dot menu > Allow restricted settings**, then try again.
+
+## Setup
+
+### 1. Pick a provider, add the key, choose the model
+
+1. Open Ultron and tap the gear icon at the top right. The **Settings** screen opens.
+2. Tap the **Provider** box and pick one of the **36 providers**. The list has a search field and a check mark on the current provider. Picking a provider saves it with that provider's default model and base URL.
+3. Paste your API key into the key field and tap **Save**. The input is masked. When the save works, **Key saved** appears. The key is stored encrypted on this device and the input field is cleared. It is never logged.
+4. Check the **Model** field. It starts with the provider default. Type another model name if you want, then tap **Save model**.
+5. Leave **Base URL override** empty to use the provider default, or enter your own URL and tap **Save URL**. A few providers need a change to the default URL:
+   - **Azure OpenAI**: replace `YOUR-RESOURCE` and `YOUR-DEPLOYMENT` in the URL. The deployment name in the URL is used for requests.
+   - **Google Vertex AI**: replace `YOUR_PROJECT` in the URL. The key field takes a short-lived OAuth access token (about one hour), for example from `gcloud auth print-access-token`.
+   - **Cloudflare Workers AI**: replace `YOUR_ACCOUNT_ID` in the URL.
+   - **Amazon Bedrock**: paste `ACCESS_KEY_ID:SECRET_ACCESS_KEY` in the key field. Add `:SESSION_TOKEN` at the end if you use temporary credentials. The region comes from the URL (default `us-east-1`).
+   - **Ollama** and **LM Studio**: no API key is needed. `10.0.2.2` reaches your computer from the Android emulator. On a real phone, replace it with your computer's LAN IP, for example `http://192.168.1.20:11434/v1`.
+
+The 36 providers are: OpenAI, Anthropic, Google Gemini, Groq, Mistral AI, DeepSeek, xAI, OpenRouter, Together AI, Fireworks, Perplexity, Cohere, Cerebras, SambaNova, Nebius, Hyperbolic, DeepInfra, Novita AI, Replicate, Hugging Face, Ollama (local), LM Studio (local), Azure OpenAI, Amazon Bedrock, Google Vertex AI, AI21 Labs, Writer, Upstage, Zhipu (GLM), Moonshot (Kimi), Qwen (DashScope), MiniMax, Alibaba Cloud Model Studio, NVIDIA NIM, GitHub Models, and Cloudflare Workers AI.
+
 ### Test the connection
 
 This build has no separate **Test connection** button yet. To check your key, model, and URL, go back to the command screen and run a harmless command such as:
