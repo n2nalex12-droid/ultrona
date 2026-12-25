@@ -1,0 +1,154 @@
+    val waiting = state as? AgentState.WaitingConfirm
+    if (waiting != null && !confirmDismissed) {
+        AlertDialog(
+            onDismissRequest = { confirmDismissed = true },
+            title = { Text("Ultron needs your confirmation") },
+            text = {
+                Text(
+                    text = waiting.reason.ifBlank { "Do you want to continue with this action?" },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        // Hide the dialog at once. A new WaitingConfirm state will show it again.
+                        confirmDismissed = true
+                        stoppedByUser = false
+                        runJob?.cancel()
+                        runJob = scope.launch {
+                            loop.resumeAfterConfirm(activeGoal, history.toList())
+                        }
+                    }
+                ) {
+                    Text("Yes")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDismissed = true }) {
+                    Text("No")
+                }
+            }
+        )
+    }
+}
+
+/** Shows the current loop state in a compact card. Long text scrolls inside the card. */
+@Composable
+private fun StateCard(
+    state: AgentState,
+    stoppedByUser: Boolean,
+    confirmDismissed: Boolean
+) {
+    val isFailed = state is AgentState.Failed
+    val containerColor = if (isFailed) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+    val contentColor = if (isFailed) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 190.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            when (state) {
+                AgentState.Idle -> {
+                    StateLabel("Ready")
+                    Text(
+                        text = "Type a command or tap the mic.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                AgentState.Thinking -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Thinking...",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+
+                is AgentState.Acting -> {
+                    StateLabel("Acting")
+                    Text(
+                        text = state.description,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                is AgentState.Spoken -> {
+                    StateLabel("Ultron")
+                    Text(
+                        text = state.message.ifBlank { "(empty reply)" },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                is AgentState.WaitingConfirm -> {
+                    StateLabel("Confirm")
+                    Text(
+                        text = if (confirmDismissed) {
+                            "Confirmation cancelled. Start a new command when ready."
+                        } else {
+                            "Waiting for your confirmation..."
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                is AgentState.Finished -> {
+                    StateLabel("Finished")
+                    Text(
+                        text = state.message.ifBlank { "Done" },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                is AgentState.Failed -> {
+                    StateLabel("Failed")
+                    Text(
+                        text = if (stoppedByUser) "Stopped." else state.message.ifBlank { "Something went wrong." },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StateLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.sp,
+        color = MaterialTheme.colorScheme.primary
+    )
+}
