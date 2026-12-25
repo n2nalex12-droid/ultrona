@@ -1,0 +1,219 @@
+/** Cohere v2 Chat API: POST {baseUrl}/chat with Bearer auth. */
+private class CohereProvider(private val spec: ProviderSpec) : ChatProvider {
+
+    override suspend fun chat(config: ProviderConfig, request: ChatRequest): Result<String> =
+        runProviderCall {
+            if (config.apiKey.isBlank()) {
+                throw ProviderException("No API key is saved for ${spec.displayName}. Open Settings, paste the key, and press Save.")
+            }
+            val base = requireBaseUrl(config)
+            val url = if (base.endsWith("/chat")) base else "$base/chat"
+            val messages = buildJsonArray {
+                if (request.systemPrompt.isNotBlank()) {
+                    add(
+                        buildJsonObject {
+                            put("role", ChatMessage.ROLE_SYSTEM)
+                            put("content", request.systemPrompt)
+                        }
+                    )
+                }
+                request.messages
+                    .filter { it.role != ChatMessage.ROLE_SYSTEM }
+                    .forEach { message ->
+                        add(
+                            buildJsonObject {
+                                put(
+                                    "role",
+                                    if (message.role == ChatMessage.ROLE_ASSISTANT) {
+                                        ChatMessage.ROLE_ASSISTANT
+                                    } else {
+                                        ChatMessage.ROLE_USER
+                                    }
+                                )
+                                put("content", message.content)
+                            }
+                        )
+                    }
+                if (request.systemPrompt.isBlank() && request.messages.none { it.role != ChatMessage.ROLE_SYSTEM }) {
+                    add(
+                        buildJsonObject {
+                            put("role", ChatMessage.ROLE_USER)
+                            put("content", "Hello")
+                        }
+                    )
+                }
+            }
+            val payload = buildJsonObject {
+                put("model", config.model)
+                put("messages", messages)
+                put("max_tokens", request.maxTokens)
+                put("temperature", request.temperature)
+            }.toString()
+            val headers = mapOf(
+                "Content-Type" to "application/json",
+                "Accept" to "application/json",
+                "Authorization" to "Bearer ${config.apiKey}"
+            )
+            val body = executeJson(url, headers, payload)
+            val root = runCatching { providerJson.parseToJsonElement(body).jsonObject }.getOrElse {
+                throw ProviderException("${spec.displayName} sent a response that is not JSON: ${body.take(240)}")
+            }
+            val error = root["error"]
+            if (error != null) {
+                val message = (error as? JsonObject)?.get("message").textOrNull() ?: error.textOrNull() ?: error.toString()
+                throw ProviderException(message)
+            }
+            val message = root["message"] as? JsonObject
+            val parts = message?.get("content") as? JsonArray
+            val text = parts?.joinToString("") { part ->
+                (part as? JsonObject)?.get("text").textOrNull().orEmpty()
+            }.orEmpty().trim().ifBlank { root["text"].textOrNull().orEmpty().trim() }
+            if (text.isBlank()) {
+                throw ProviderException("${spec.displayName} returned an empty answer.")
+            }
+            text
+        }
+}
+
+/**
+ * Amazon Bedrock Converse API with AWS Signature Version 4.
+ *
+ * The key field is ACCESS_KEY_ID:SECRET_ACCESS_KEY[:SESSION_TOKEN].
+ * POST {baseUrl}/model/{url-encoded model}/converse
+ */
+private class BedrockProvider(private val spec: ProviderSpec) : ChatProvider {
+
+    override suspend fun chat(config: ProviderConfig, request: ChatRequest): Result<String> =
+        runProviderCall {
+            val parts = config.apiKey.trim().split(":", limit = 3)
+            if (parts.size < 2 || parts[0].isBlank() || parts[1].isBlank()) {
+                throw ProviderException(
+                    "Amazon Bedrock needs AWS credentials. In Settings, paste them in the key field as " +
+                        "ACCESS_KEY_ID:SECRET_ACCESS_KEY (add :SESSION_TOKEN at the end if you use one)."
+                )
+            }
+            val accessKey = parts[0].trim()
+            val secretKey = parts[1].trim()
+            val sessionToken = parts.getOrNull(2)?.trim()?.takeIf { it.isNotEmpty() }
+
+            val base = requireBaseUrl(config)
+            val uri = runCatching { URI(base) }.getOrElse {
+                throw ProviderException("The Bedrock base URL is not valid: $base")
+            }
+            val host = uri.host ?: throw ProviderException("The Bedrock base URL has no host: $base")
+            val port = uri.port
+            val hostHeader = if (port == -1 || port == 80 || port == 443) host else "$host:$port"
+            val region = Regex("bedrock-runtime\\.([a-z0-9-]+)\\.").find(host)?.groupValues?.getOrNull(1)
+                ?: "us-east-1"
+            val encodedModel = URLEncoder.encode(config.model, "UTF-8").replace("+", "%20")
+            val path = "/model/$encodedModel/converse"
+            val endpoint = "$base$path"
+
+            val conversation = request.messages.filter { it.role != ChatMessage.ROLE_SYSTEM }
+            val messages = buildJsonArray {
+                conversation.forEach { message ->
+                    add(
+                        buildJsonObject {
+                            put(
+                                "role",
+                                if (message.role == ChatMessage.ROLE_ASSISTANT) "assistant" else "user"
+                            )
+                            put(
+                                "content",
+                                buildJsonArray {
+                                    add(buildJsonObject { put("text", message.content) })
+                                }
+                            )
+                        }
+                    )
+                }
+                if (conversation.isEmpty()) {
+                    add(
+                        buildJsonObject {
+                            put("role", "user")
+                            put(
+                                "content",
+                                buildJsonArray {
+                                    add(buildJsonObject { put("text", request.systemPrompt.ifBlank { "Hello" }) })
+                                }
+                            )
+                        }
+                    )
+                }
+            }
+            val payload = buildJsonObject {
+                if (request.systemPrompt.isNotBlank()) {
+                    put(
+                        "system",
+                        buildJsonArray {
+                            add(buildJsonObject { put("text", request.systemPrompt) })
+                        }
+                    )
+                }
+                put("messages", messages)
+                put(
+                    "inferenceConfig",
+                    buildJsonObject {
+                        put("maxTokens", request.maxTokens)
+                        put("temperature", request.temperature.coerceIn(0.0, 1.0))
+                    }
+                )
+            }.toString()
+
+            val dateTime = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
+                .withZone(ZoneOffset.UTC)
+                .format(Instant.now())
+            val date = dateTime.substring(0, 8)
+            val payloadHash = sha256Hex(payload)
+
+            // Sorted lowercase header names are required for the canonical request.
+            val signedHeadersMap = sortedMapOf(
+                "content-type" to "application/json",
+                "host" to hostHeader,
+                "x-amz-content-sha256" to payloadHash,
+                "x-amz-date" to dateTime
+            )
+            sessionToken?.let { signedHeadersMap["x-amz-security-token"] = it }
+            val canonicalHeaders = signedHeadersMap.entries.joinToString("") { "${it.key}:${it.value}\n" }
+            val signedHeaders = signedHeadersMap.keys.joinToString(";")
+            val canonicalRequest = "POST\n$path\n\n$canonicalHeaders\n$signedHeaders\n$payloadHash"
+            val scope = "$date/$region/bedrock/aws4_request"
+            val stringToSign = "AWS4-HMAC-SHA256\n$dateTime\n$scope\n${sha256Hex(canonicalRequest)}"
+            val signingKey = hmacSha256(
+                hmacSha256(
+                    hmacSha256(
+                        hmacSha256(("AWS4$secretKey").toByteArray(Charsets.UTF_8), date),
+                        region
+                    ),
+                    "bedrock"
+                ),
+                "aws4_request"
+            )
+            val signature = hex(hmacSha256(signingKey, stringToSign))
+            val authorization = "AWS4-HMAC-SHA256 Credential=$accessKey/$scope, " +
+                "SignedHeaders=$signedHeaders, Signature=$signature"
+
+            val headers = mutableMapOf(
+                "Content-Type" to "application/json",
+                "Accept" to "application/json",
+                "X-Amz-Date" to dateTime,
+                "X-Amz-Content-Sha256" to payloadHash,
+                "Authorization" to authorization
+            )
+            sessionToken?.let { headers["X-Amz-Security-Token"] = it }
+
+            val body = executeJson(endpoint, headers, payload)
+            val root = runCatching { providerJson.parseToJsonElement(body).jsonObject }.getOrElse {
+                throw ProviderException("${spec.displayName} sent a response that is not JSON: ${body.take(240)}")
+            }
+            val output = root["output"] as? JsonObject
+            val content = (output?.get("message") as? JsonObject)?.get("content") as? JsonArray
+            val text = content?.joinToString("") { block ->
+                (block as? JsonObject)?.get("text").textOrNull().orEmpty()
+            }.orEmpty().trim()
+            if (text.isNotBlank()) return@runProviderCall text
+            val message = root["message"].textOrNull() ?: root["Message"].textOrNull()
+            throw ProviderException(message ?: "Amazon Bedrock returned no text: ${body.take(240)}")
+        }
+}
+
