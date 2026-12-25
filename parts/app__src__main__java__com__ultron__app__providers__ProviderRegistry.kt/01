@@ -1,0 +1,150 @@
+        ProviderSpec(
+            id = "groq",
+            displayName = "Groq",
+            baseUrl = "https://api.groq.com/openai/v1",
+            authStyle = AuthStyle.BEARER,
+            defaultModel = "llama-3.3-70b-versatile",
+            openAiCompatible = true,
+            protocol = ProviderProtocol.OPENAI,
+            exampleModels = listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-120b"),
+            keyHint = "Paste a Groq API key (gsk_...)."
+        ),
+        ProviderSpec(
+            id = "mistral",
+            displayName = "Mistral AI",
+            baseUrl = "https://api.mistral.ai/v1",
+            authStyle = AuthStyle.BEARER,
+            defaultModel = "mistral-small-latest",
+            openAiCompatible = true,
+            protocol = ProviderProtocol.OPENAI,
+            exampleModels = listOf("mistral-small-latest", "mistral-large-latest", "open-mistral-nemo"),
+            keyHint = "Paste a Mistral API key."
+        ),
+        ProviderSpec(
+            id = "deepseek",
+            displayName = "DeepSeek",
+            baseUrl = "https://api.deepseek.com/v1",
+            authStyle = AuthStyle.BEARER,
+            defaultModel = "deepseek-chat",
+            openAiCompatible = true,
+            protocol = ProviderProtocol.OPENAI,
+            exampleModels = listOf("deepseek-chat", "deepseek-reasoner"),
+            keyHint = "Paste a DeepSeek API key."
+        ),
+        ProviderSpec(
+            id = "xai",
+            displayName = "xAI",
+            baseUrl = "https://api.x.ai/v1",
+            authStyle = AuthStyle.BEARER,
+            defaultModel = "grok-3-mini",
+            openAiCompatible = true,
+            protocol = ProviderProtocol.OPENAI,
+            exampleModels = listOf("grok-3-mini", "grok-4", "grok-2-latest"),
+            keyHint = "Paste an xAI API key (xai-...)."
+        ),
+        ProviderSpec(
+            id = PROVIDER_OPENROUTER,
+            displayName = "OpenRouter",
+            baseUrl = "https://openrouter.ai/api/v1",
+            authStyle = AuthStyle.BEARER,
+            defaultModel = "openai/gpt-4o-mini",
+            openAiCompatible = true,
+            protocol = ProviderProtocol.OPENAI,
+            exampleModels = listOf("openai/gpt-4o-mini", "anthropic/claude-3.5-haiku", "google/gemini-2.5-flash"),
+            keyHint = "Paste an OpenRouter API key (sk-or-...)."
+        ),
+        ProviderSpec(
+            id = "together",
+            displayName = "Together AI",
+            baseUrl = "https://api.together.xyz/v1",
+            authStyle = AuthStyle.BEARER,
+            defaultModel = "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+            openAiCompatible = true,
+            protocol = ProviderProtocol.OPENAI,
+            exampleModels = listOf(
+                "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+                "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
+                "Qwen/Qwen2.5-72B-Instruct-Turbo"
+            ),
+            keyHint = "Paste a Together AI API key."
+        ),
+        ProviderSpec(
+            id = "fireworks",
+            displayName = "Fireworks",
+            baseUrl = "https://api.fireworks.ai/inference/v1",
+            authStyle = AuthStyle.BEARER,
+            defaultModel = "accounts/fireworks/models/llama-v3p3-70b-instruct",
+            openAiCompatible = true,
+            protocol = ProviderProtocol.OPENAI,
+            exampleModels = listOf(
+                "accounts/fireworks/models/llama-v3p3-70b-instruct",
+                "accounts/fireworks/models/llama-v3p1-8b-instruct"
+            ),
+            keyHint = "Paste a Fireworks API key."
+        ),
+        ProviderSpec(
+            id = "perplexity",
+            displayName = "Perplexity",
+            baseUrl = "https://api.perplexity.ai",
+            authStyle = AuthStyle.BEARER,
+            defaultModel = "sonar",
+            openAiCompatible = true,
+            protocol = ProviderProtocol.OPENAI,
+            exampleModels = listOf("sonar", "sonar-pro"),
+            keyHint = "Paste a Perplexity API key (pplx-...)."
+        ),
+        ProviderSpec(
+            id = "cohere",
+            displayName = "Cohere",
+            baseUrl = "https://api.cohere.com/v2",
+            authStyle = AuthStyle.BEARER,
+            defaultModel = "command-a-03-2025",
+            openAiCompatible = false,
+            protocol = ProviderProtocol.COHERE,
+            exampleModels = listOf("command-a-03-2025", "command-r-plus-08-2024"),
+            keyHint = "Paste a Cohere API key."
+        ),
+        ProviderSpec(
+            id = "cerebras",
+            displayName = "Cerebras",
+            baseUrl = "https://api.cerebras.ai/v1",
+            authStyle = AuthStyle.BEARER,
+            defaultModel = "llama-3.3-70b",
+            openAiCompatible = true,
+            protocol = ProviderProtocol.OPENAI,
+            exampleModels = listOf("llama-3.3-70b", "llama3.1-8b", "qwen-3-32b"),
+            keyHint = "Paste a Cerebras API key (csk-...)."
+        ),
+        ProviderSpec(
+            id = "sambanova",
+            displayName = "SambaNova",
+            baseUrl = "https://api.sambanova.ai/v1",
+            authStyle = AuthStyle.BEARER,
+            defaultModel = "Meta-Llama-3.3-70B-Instruct",
+            openAiCompatible = true,
+            protocol = ProviderProtocol.OPENAI,
+            exampleModels = listOf("Meta-Llama-3.3-70B-Instruct", "Meta-Llama-3.1-8B-Instruct"),
+            keyHint = "Paste a SambaNova API key."
+        ),
+        ProviderSpec(
+            id = "nebius",
+            displayName = "Nebius",
+            baseUrl = "https://api.studio.nebius.ai/v1",
+            authStyle = AuthStyle.BEARER,
+            defaultModel = "meta-llama/Meta-Llama-3.1-70B-Instruct",
+            openAiCompatible = true,
+            protocol = ProviderProtocol.OPENAI,
+            exampleModels = listOf("meta-llama/Meta-Llama-3.1-70B-Instruct", "Qwen/Qwen2.5-72B-Instruct"),
+            keyHint = "Paste a Nebius AI Studio API key."
+        ),
+        ProviderSpec(
+            id = "hyperbolic",
+            displayName = "Hyperbolic",
+            baseUrl = "https://api.hyperbolic.xyz/v1",
+            authStyle = AuthStyle.BEARER,
+            defaultModel = "meta-llama/Meta-Llama-3.1-70B-Instruct",
+            openAiCompatible = true,
+            protocol = ProviderProtocol.OPENAI,
+            exampleModels = listOf("meta-llama/Meta-Llama-3.1-70B-Instruct", "Qwen/Qwen2.5-72B-Instruct"),
+            keyHint = "Paste a Hyperbolic API key."
+        ),
