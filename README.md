@@ -6,6 +6,14 @@ You type or speak a command. Ultron reads the visible screen elements and sends 
 
 No API keys are in this repository. Add your own key in the app.
 
+## Download the APK
+
+1. Open the [latest release](https://github.com/n2nalex12-droid/ultrona/releases/latest).
+2. Download `app-debug.apk` from the Assets section.
+3. Open the file on your phone and allow installs from unknown sources when Android asks.
+
+This is a debug build, signed with the Android debug key. Use it for testing only. Do not upload it to the Play Store.
+
 ## Open the project and build it
 
 You need:
