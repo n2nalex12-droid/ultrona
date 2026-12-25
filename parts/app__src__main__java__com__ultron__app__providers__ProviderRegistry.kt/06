@@ -1,0 +1,88 @@
+/**
+ * Replicate predictions API for text models.
+ * POST {baseUrl}/models/{owner}/{name}/predictions with Prefer: wait.
+ */
+private class ReplicateProvider(private val spec: ProviderSpec) : ChatProvider {
+
+    override suspend fun chat(config: ProviderConfig, request: ChatRequest): Result<String> =
+        runProviderCall {
+            if (config.apiKey.isBlank()) {
+                throw ProviderException("No API token is saved for ${spec.displayName}. Open Settings, paste the token, and press Save.")
+            }
+            val base = requireBaseUrl(config)
+            val model = config.model.trim().trimStart('/')
+            if (!model.contains("/")) {
+                throw ProviderException("Replicate model names look like owner/name, for example meta/meta-llama-3-70b-instruct.")
+            }
+            val url = "$base/models/$model/predictions"
+            val transcript = buildString {
+                request.messages
+                    .filter { it.role != ChatMessage.ROLE_SYSTEM }
+                    .forEach { message ->
+                        val speaker = if (message.role == ChatMessage.ROLE_ASSISTANT) "Assistant" else "User"
+                        append(speaker)
+                        append(": ")
+                        appendLine(message.content)
+                    }
+                append("Assistant:")
+            }
+            val payload = buildJsonObject {
+                put(
+                    "input",
+                    buildJsonObject {
+                        put("prompt", transcript)
+                        if (request.systemPrompt.isNotBlank()) put("system_prompt", request.systemPrompt)
+                        put("max_new_tokens", request.maxTokens)
+                        put("temperature", request.temperature)
+                    }
+                )
+            }.toString()
+            val headers = mapOf(
+                "Content-Type" to "application/json",
+                "Accept" to "application/json",
+                "Authorization" to "Bearer ${config.apiKey}",
+                "Prefer" to "wait"
+            )
+            val body = executeJson(url, headers, payload)
+            val root = runCatching { providerJson.parseToJsonElement(body).jsonObject }.getOrElse {
+                throw ProviderException("${spec.displayName} sent a response that is not JSON: ${body.take(240)}")
+            }
+            val status = root["status"].textOrNull()
+            val text = replicateOutputText(root["output"]).trim()
+            if (text.isNotBlank()) return@runProviderCall text
+            val error = root["error"]
+            val errorText = error.textOrNull()
+                ?: (error as? JsonObject)?.get("message").textOrNull()
+                ?: error?.toString()
+            throw ProviderException(
+                errorText ?: "Replicate returned no output (status: ${status ?: "unknown"}). Try again in a moment."
+            )
+        }
+
+    private fun replicateOutputText(element: kotlinx.serialization.json.JsonElement?): String = when (element) {
+        is JsonPrimitive -> element.contentOrNull.orEmpty()
+        is JsonArray -> element.joinToString("") { replicateOutputText(it) }
+        is JsonObject -> (element["text"] ?: element["output"] ?: element["content"])
+            ?.let { replicateOutputText(it) }
+            ?: ""
+
+        else -> ""
+    }
+}
+
+// -------------------------------------------------------------------------
+// SigV4 helpers for Amazon Bedrock
+// -------------------------------------------------------------------------
+
+private fun sha256Hex(value: String): String {
+    val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
+    return hex(digest)
+}
+
+private fun hmacSha256(key: ByteArray, value: String): ByteArray {
+    val mac = Mac.getInstance("HmacSHA256")
+    mac.init(SecretKeySpec(key, "HmacSHA256"))
+    return mac.doFinal(value.toByteArray(Charsets.UTF_8))
+}
+
+private fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
