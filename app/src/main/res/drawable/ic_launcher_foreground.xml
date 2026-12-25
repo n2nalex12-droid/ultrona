@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,28 A26,26 0 1,1 53.99,28"
+        android:strokeColor="#FF3B4E"
+        android:strokeWidth="3" />
+    <!-- Stylized U -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M42,42 L42,57 A12,12 0 0,0 66,57 L66,42"
+        android:strokeColor="#F2F6FA"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="6" />
+    <!-- Glowing eye -->
+    <path
+        android:fillColor="#52D8FF"
+        android:pathData="M54,34 A4,4 0 1,1 53.99,34" />
+</vector>

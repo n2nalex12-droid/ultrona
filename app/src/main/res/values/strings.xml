@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Ultron</string>
+    <string name="accessibility_service_label">Ultron screen control</string>
+    <string name="accessibility_service_description">Ultron reads the text, buttons, and fields on your screen. It also taps, types, scrolls, and presses Back or Home for you. Ultron only acts on the commands you give it in the app.</string>
+    <string name="screen_capture_channel_name">Ultron screen capture</string>
+    <string name="screen_capture_notification_title">Ultron screen capture is on</string>
+    <string name="screen_capture_notification_text">Ultron can read text from screenshots while this is on.</string>
+</resources>
